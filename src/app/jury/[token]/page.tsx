@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import { JURY_STRINGS, type JuryLang } from "@/lib/juryTranslations";
 
 type Team = { id: string; name: string };
 type Criterion = { id: string; name: string; percentage: number };
@@ -11,6 +12,8 @@ type JuryData = {
   criteria: Criterion[];
   scores: Record<string, number>;
 };
+
+const LANG_STORAGE_KEY = "jury-lang";
 
 const inputKey = (teamId: string, criterionId: string) => `${teamId}:${criterionId}`;
 
@@ -30,6 +33,33 @@ function computeCriteriaTotal(
   return total;
 }
 
+function LangToggle({
+  lang,
+  onChange,
+}: {
+  lang: JuryLang;
+  onChange: (lang: JuryLang) => void;
+}) {
+  return (
+    <div className="flex overflow-hidden rounded-full border border-zinc-300 text-xs font-semibold dark:border-zinc-700">
+      {(["en", "fr"] as const).map((code) => (
+        <button
+          key={code}
+          onClick={() => onChange(code)}
+          aria-pressed={lang === code}
+          className={
+            lang === code
+              ? "bg-zinc-900 px-3 py-1.5 text-white dark:bg-zinc-50 dark:text-zinc-900"
+              : "px-3 py-1.5 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+          }
+        >
+          {code.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function JuryPage({
   params,
 }: {
@@ -42,6 +72,22 @@ export default function JuryPage({
   const [legacyScores, setLegacyScores] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState("");
+  const [lang, setLang] = useState<JuryLang>("en");
+
+  const t = JURY_STRINGS[lang];
+
+  useEffect(() => {
+    const stored = localStorage.getItem(LANG_STORAGE_KEY);
+    if (stored === "fr" || stored === "en") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restore persisted preference on mount
+      setLang(stored);
+    }
+  }, []);
+
+  function changeLang(next: JuryLang) {
+    setLang(next);
+    localStorage.setItem(LANG_STORAGE_KEY, next);
+  }
 
   useEffect(() => {
     fetch(`/api/jury/${token}`)
@@ -71,9 +117,9 @@ export default function JuryPage({
     const entries =
       data.criteria.length > 0
         ? data.teams
-            .map((t) => ({
-              teamId: t.id,
-              score: computeCriteriaTotal(t.id, data.criteria, criteriaInputs),
+            .map((team) => ({
+              teamId: team.id,
+              score: computeCriteriaTotal(team.id, data.criteria, criteriaInputs),
             }))
             .filter((e): e is { teamId: string; score: number } => e.score !== null)
         : Object.entries(legacyScores)
@@ -88,7 +134,7 @@ export default function JuryPage({
     const json = await res.json();
     if (!res.ok) {
       setStatus("error");
-      setError(json.error ?? "Something went wrong.");
+      setError(json.error ?? t.genericError);
       return;
     }
     setStatus("saved");
@@ -97,15 +143,15 @@ export default function JuryPage({
   if (notFound) {
     return (
       <div className="mx-auto max-w-md flex-1 px-6 py-16 text-center">
-        <p className="text-zinc-600 dark:text-zinc-400">
-          This link is invalid. Double-check the URL you were given.
-        </p>
+        <p className="text-zinc-600 dark:text-zinc-400">{t.invalidLink}</p>
       </div>
     );
   }
 
   if (!data) {
-    return <div className="mx-auto max-w-md flex-1 px-6 py-16 text-sm text-zinc-500">Loading…</div>;
+    return (
+      <div className="mx-auto max-w-md flex-1 px-6 py-16 text-sm text-zinc-500">{t.loading}</div>
+    );
   }
 
   const locked = data.event.status !== "active";
@@ -113,26 +159,25 @@ export default function JuryPage({
 
   return (
     <div className="mx-auto w-full max-w-lg flex-1 px-6 py-12">
-      <p className="text-xs uppercase tracking-wide text-zinc-500">{data.event.name}</p>
+      <div className="flex items-center justify-between">
+        <p className="text-xs uppercase tracking-wide text-zinc-500">{data.event.name}</p>
+        <LangToggle lang={lang} onChange={changeLang} />
+      </div>
       <h1 className="mt-1 text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
-        Welcome, {data.juror.name}
+        {t.welcome(data.juror.name)}
       </h1>
       <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-        {hasCriteria
-          ? "Score each team on every criterion below (each criterion is scored out of its own percentage) — the total is calculated for you."
-          : "Give each team a score out of 100."}
+        {hasCriteria ? t.introCriteria : t.introSimple}
       </p>
       {hasCriteria && (
         <p className="mt-1 text-xs text-zinc-500">
-          {data.criteria.map((c) => `${c.name} (out of ${c.percentage})`).join(" · ")}
+          {data.criteria.map((c) => `${c.name} (${t.outOf(c.percentage)})`).join(" · ")}
         </p>
       )}
 
       {locked && (
         <p className="mt-4 rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-          {data.event.status === "draft"
-            ? "Voting hasn't started yet."
-            : "Voting is closed. Scores can no longer be changed."}
+          {data.event.status === "draft" ? t.notStarted : t.votingClosed}
         </p>
       )}
 
@@ -169,20 +214,17 @@ export default function JuryPage({
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{team.name}</p>
                 <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                  Total: {total ?? "—"}
+                  {t.total} {total ?? "—"}
                 </p>
               </div>
               {previousTotal !== undefined && (
-                <p className="mt-1 text-xs text-zinc-500">
-                  Previously submitted total: {previousTotal}. Re-enter each criterion below to
-                  change it.
-                </p>
+                <p className="mt-1 text-xs text-zinc-500">{t.previousTotal(previousTotal)}</p>
               )}
               <div className="mt-3 flex flex-col gap-2">
                 {data.criteria.map((c) => (
                   <div key={c.id} className="flex items-center justify-between gap-3">
                     <label className="text-sm text-zinc-700 dark:text-zinc-300">
-                      {c.name} <span className="text-zinc-500">(out of {c.percentage})</span>
+                      {c.name} <span className="text-zinc-500">({t.outOf(c.percentage)})</span>
                     </label>
                     <input
                       type="number"
@@ -204,9 +246,7 @@ export default function JuryPage({
             </div>
           );
         })}
-        {data.teams.length === 0 && (
-          <p className="text-sm text-zinc-500">No teams have been added yet.</p>
-        )}
+        {data.teams.length === 0 && <p className="text-sm text-zinc-500">{t.noTeams}</p>}
       </div>
 
       {!locked && (
@@ -215,12 +255,10 @@ export default function JuryPage({
           disabled={status === "saving"}
           className="mt-6 w-full rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
         >
-          {status === "saving" ? "Saving…" : "Save scores"}
+          {status === "saving" ? t.saving : t.save}
         </button>
       )}
-      {status === "saved" && (
-        <p className="mt-2 text-sm text-green-600">Scores saved.</p>
-      )}
+      {status === "saved" && <p className="mt-2 text-sm text-green-600">{t.saved}</p>}
       {status === "error" && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
   );
