@@ -149,6 +149,19 @@ export default function EventDetailPage({
     load();
   }
 
+  async function reopenEvent() {
+    if (!confirm("Reopen voting? Jurors and teams will be able to submit and edit scores again, and any tie-break ranks will be cleared."))
+      return;
+    setError("");
+    const res = await fetch(`/api/events/${id}/reopen`, { method: "POST" });
+    const json = await res.json();
+    if (!res.ok) {
+      setError(json.error);
+      return;
+    }
+    load();
+  }
+
   async function deleteEvent() {
     if (
       !data ||
@@ -281,6 +294,14 @@ export default function EventDetailPage({
             className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
           >
             Close voting
+          </button>
+        )}
+        {event.status === "closed" && (
+          <button
+            onClick={reopenEvent}
+            className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
+          >
+            Reopen voting
           </button>
         )}
         <a

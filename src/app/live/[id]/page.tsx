@@ -61,11 +61,12 @@ export default function LiveScreenPage({
     load();
   }, [load]);
 
+  // Keep polling even after close: the organizer may reopen voting, and the
+  // projector should flip back to the progress view on its own.
   useEffect(() => {
-    if (data?.status === "closed") return;
     const interval = setInterval(load, 3000);
     return () => clearInterval(interval);
-  }, [data?.status, load]);
+  }, [load]);
 
   if (notFound) {
     return (
