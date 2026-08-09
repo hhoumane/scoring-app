@@ -65,8 +65,8 @@ const PODIUM_STYLES: Record<
   },
 };
 
-// Podium hero for the projector once voting is closed: the top three places
-// dominate the screen; the complete standings with score breakdowns live
+// Podium hero for the projector once voting is closed. Only the top three
+// places are shown (the API never sends more); their score breakdowns live
 // below the fold and are reached by scrolling.
 function ClosedResults({ ranking }: { ranking: Ranked[] }) {
   // Competition ranking: ties share a rank, so a podium place can hold more
@@ -124,13 +124,13 @@ function ClosedResults({ ranking }: { ranking: Ranked[] }) {
           })}
         </div>
         <p className="mt-10 text-center text-sm text-zinc-400 dark:text-zinc-600">
-          ▼ Scroll for the full standings
+          ▼ Scroll for score details
         </p>
       </section>
 
       <section className="pb-16">
         <h2 className="text-sm font-semibold uppercase tracking-widest text-zinc-500">
-          Full standings
+          Score details
         </h2>
         <ol className="mt-4 flex flex-col gap-3">
           {ranking.map((t) => (
