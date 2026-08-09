@@ -27,7 +27,7 @@ type RankedTeam = {
   tied: boolean;
   manualRank: number | null;
 };
-type Completion = { id: string; name: string; scoresSubmitted?: number; totalTeams?: number; pointsAssigned?: number };
+type Completion = { id: string; name: string; scoresSubmitted?: number; totalTeams?: number; pointsAssigned?: number; hasVoted?: boolean };
 
 type BreakdownData = {
   event: Event;
@@ -309,7 +309,7 @@ export default function EventDetailPage({
               score: <span className="font-medium">{event.juryWeight}% jury</span> /{" "}
               <span className="font-medium">{100 - event.juryWeight}% teams</span>.
             </p>
-            {event.status === "draft" && (
+            {event.status !== "closed" && (
               <button
                 onClick={() => {
                   setBudgetInput(String(event.teamScoreBudget));
@@ -470,6 +470,9 @@ export default function EventDetailPage({
           <ul className="mt-3 flex flex-col gap-2">
             {event.teams.map((t) => {
               const completion = teamCompletion.find((c) => c.id === t.id);
+              const stale =
+                completion?.hasVoted &&
+                completion.pointsAssigned !== event.teamScoreBudget;
               return (
                 <li
                   key={t.id}
@@ -477,8 +480,9 @@ export default function EventDetailPage({
                 >
                   <div>
                     <p className="font-medium text-zinc-900 dark:text-zinc-50">{t.name}</p>
-                    <p className="text-xs text-zinc-500">
+                    <p className={`text-xs ${stale ? "text-amber-600" : "text-zinc-500"}`}>
                       {completion?.pointsAssigned ?? 0}/{event.teamScoreBudget} points assigned
+                      {stale && " — needs to resubmit after settings change"}
                     </p>
                   </div>
                   <CopyLink path={`/team/${t.token}`} />
